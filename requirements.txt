@@ -1,3 +1,5 @@
 openai==3.57.0
 pydantic==2.14.4
 python-dotenv==1.2.4
+chromadb==1.5.9
+pypdf>=6,<8 ; sys_platform != "darwin"

@@ -59,3 +59,34 @@ Modelo `gpt-6-luna` con servicio estándar y razonamiento desactivado. USD por m
 La latencia por consulta incluye todos los intentos y la validación. El consumo incluye las respuestas rechazadas por Pydantic. Si falta usage por un fallo, el total queda en null y se conserva cualquier uso previo confirmado. La media de latencia incluye todas las filas, incluso errores. La media de costo y tokens exige consumo conocido en las cinco.
 
 La ficha AS-IS / TO-BE fija la exactitud de campos sugeridos en **≥95 %**. Se divide la cantidad de campos propuestos que coinciden con la referencia por la cantidad de campos sugeridos. La referencia del lote se fija antes de llamar al modelo y solo se usa al evaluar. Se informa también cuántos de los tres campos con dato esperado fueron recuperados correctamente. La meta de negocio es **90 %** de reuniones completas y validadas en Salesforce en **≤48 horas**, al cabo de **90 días** de piloto. Evaluarla requiere datos del CRM y revisión del BD.
+
+## PE3 · RAG con permisos por rol
+
+Instalá las dependencias del repositorio en el mismo entorno de PE2. La primera ingesta descarga MiniLM; las siguientes usan la copia local. En macOS se lee el PDF con PDFKit. En otros sistemas se usa pypdf. El informe se exporta en macOS.
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python src/rag.py ingestar
+.venv/bin/python src/rag.py buscar --rol sales --consulta '¿Qué significa el código API-Q7X9 del catálogo comercial?'
+.venv/bin/python src/rag.py responder --rol sales --consulta '¿Qué contiene el historial de reuniones de la bitácora?'
+```
+
+`ingestar(carpeta)` lee el manifiesto y devuelve la colección de ChromaDB. La colección por defecto utiliza ventanas de 430 caracteres y solape de 60. Una firma del contenido, secciones y permisos identifica cada versión; el archivo `.chroma/activa` se reemplaza al completar la ingesta. Si se revoca un permiso, ejecutá la ingesta antes de atender nuevas consultas con la nueva política. Cada ejecución de la CLI abre la colección vigente.
+
+El puerto `Indice` ofrece la rama vectorial y el corpus autorizado. El adaptador Chroma exige el filtro de rol en ambas llamadas a la base. `RAG.buscar(consulta, usuario, k)` combina similitud coseno y BM25 mediante Reciprocal Rank Fusion. Conserva el identificador completo como término y prioriza su coincidencia literal. Para comparar con la base vectorial agregá `--solo-vectorial` a `buscar`.
+
+`RAG.responder(entrada)` recibe una `Entrada` de PE2 y devuelve `SalidaRAG`, que amplía `Salida` con documento, sección, ID y cita de cada fuente. Una definición inequívoca se toma de la ficha exacta. Para preguntas abiertas se reutilizan el puerto del modelo, el adaptador OpenAI y la variable `OPENAI_API_KEY` de PE2. El modelo selecciona citas textuales y la aplicación verifica su pertenencia a la recuperación. La ausencia de evidencia produce `requiere_humano=true` y `fuentes=[]`. La CLI representa identidades de demostración; la aplicación desplegada deberá obtener el rol de una identidad autenticada.
+
+### Corpus y evidencia de PE3
+
+El manifiesto en `docs/rag/manifest.json` indexa la página 5 de la ficha AS-IS / TO-BE; sus otras páginas quedan fuera de la colección. Las fichas de flujo, reuniones, Nosis y contrato adaptan las páginas 2, 4 y 9. Las referencias de expediente, cláusula, nota y códigos de catálogo son ejemplos sintéticos del caso. Cada ficha tiene su propia lista de roles. El juego de diez preguntas y documentos esperados está en `docs/preguntas_pe3.json`. Las consultas restringidas conservan el documento esperado para poder detectar fugas.
+
+```sh
+.venv/bin/python scripts/evaluar_pe3.py && swift scripts/informe_pe3.swift
+```
+
+Para mostrar en el PDF la respuesta a una pregunta abierta con citas seleccionadas por OpenAI, agregá `--con-openai` al comando de Python. Sin ese argumento se captura la definición exacta desde la ficha.
+
+Este comando mide las ventanas 220/25 y 430/60 en **ChromaDB con MiniLM**, ejecuta la CLI de ingesta, captura una respuesta con cita y una abstención y corre los tests contra Chroma. Guarda resultados y rankings completos en `evidencia/pe3.json` y genera `rfc-prd/FDE_PE3_Novas_Rodrigo.pdf`. El acierto top-3 se calcula sobre las seis preguntas respondibles; las cuatro restantes miden abstención y las dos restringidas también miden ausencia de fugas. Para ejecutar solo los tests de permisos, usá `.venv/bin/python -m unittest discover -s pruebas -p test_permisos_pe3.py -v`.
+
+El diagnóstico independiente en macOS se reproduce con `.venv/bin/python scripts/diagnostico_pe3.py`. Reutiliza el mismo corpus, filtros, casos de uso y tests con una colección de referencia en SQLite y embeddings de oración de Apple en español. Sus resultados quedan en `evidencia/pe3-referencia.json`. El generador da prioridad a la evidencia de Chroma y rotula el backend utilizado en el PDF.

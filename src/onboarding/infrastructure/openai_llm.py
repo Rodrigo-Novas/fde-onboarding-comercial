@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError, OpenAI
+from pydantic import BaseModel
 
 from ..domain.models import Salida
 from ..domain.ports import Consumo, ErrorProveedor, RespuestaLLM
@@ -14,8 +15,9 @@ ENTRADA, LECTURA_CACHE, ESCRITURA_CACHE, SALIDA = map(
 
 
 class ModeloOpenAI:
-    def __init__(self, cliente: OpenAI):
+    def __init__(self, cliente: OpenAI, contrato: type[BaseModel] = Salida):
         self.cliente = cliente
+        self.contrato = contrato
 
     def responder(self, sistema: str, consulta_json: str) -> RespuestaLLM:
         try:
@@ -24,12 +26,14 @@ class ModeloOpenAI:
                 instructions=sistema,
                 input=consulta_json,
                 reasoning={"effort": "none"},
-                text={"format": {
-                    "type": "json_schema",
-                    "name": "salida_onboarding",
-                    "schema": Salida.model_json_schema(),
-                    "strict": True,
-                }},
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": self.contrato.__name__,
+                        "schema": self.contrato.model_json_schema(),
+                        "strict": True,
+                    }
+                },
                 max_output_tokens=450,
                 service_tier="default",
                 store=False,
