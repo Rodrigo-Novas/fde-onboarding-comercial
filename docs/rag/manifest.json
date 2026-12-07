@@ -1,0 +1,10 @@
+[
+  {"documento":"ficha_kpi","archivo":"../../rfc-prd/Onboarding_Clientes_AS-IS_TO-BE.pdf","pagina":5,"seccion":"KPI SMART","roles":["sales","compliance","legales"]},
+  {"documento":"flujo","archivo":"flujo.md","roles":["sales","compliance","legales"]},
+  {"documento":"bitacora","archivo":"bitacora.md","roles":["sales"]},
+  {"documento":"nosis","archivo":"nosis.md","roles":["compliance"]},
+  {"documento":"contrato","archivo":"contrato.md","roles":["legales"]},
+  {"documento":"transferencias","archivo":"transferencias.md","roles":["sales"]},
+  {"documento":"integraciones","archivo":"integraciones.md","roles":["sales"]},
+  {"documento":"catalogo","archivo":"catalogo.md","roles":["sales"]}
+]

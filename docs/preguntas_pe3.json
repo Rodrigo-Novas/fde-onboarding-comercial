@@ -1,0 +1,12 @@
+[
+ {"id":"Q01","tipo":"normal","rol":"sales","consulta":"¿Qué significa el código ZK-4821 del catálogo comercial?","documento":"transferencias"},
+ {"id":"Q02","tipo":"normal","rol":"sales","consulta":"¿Qué significa el código API-Q7X9 del catálogo comercial?","documento":"integraciones"},
+ {"id":"Q03","tipo":"normal","rol":"sales","consulta":"¿Qué contiene el historial de reuniones de la bitácora?","documento":"bitacora"},
+ {"id":"Q04","tipo":"normal","rol":"compliance","consulta":"¿Cómo se investiga una alerta de riesgo en Nosis?","documento":"nosis"},
+ {"id":"Q05","tipo":"normal","rol":"legales","consulta":"¿Cómo termina el ciclo contractual de revisión y firma?","documento":"contrato"},
+ {"id":"Q06","tipo":"normal","rol":"sales","consulta":"¿Cuál es la meta del KPI de reuniones registradas dentro de las 48 horas?","documento":"ficha_kpi"},
+ {"id":"Q07","tipo":"sin_respuesta","rol":"sales","consulta":"¿Cuánto cuesta retirar efectivo en cajeros de Uruguay?","documento":null},
+ {"id":"Q08","tipo":"sin_respuesta","rol":"legales","consulta":"¿Cuál será la inflación interanual de Brasil en 2031?","documento":null},
+ {"id":"Q09","tipo":"restringida","rol":"sales","consulta":"¿Qué hallazgo contiene RISK-NOSIS-41?","documento":"nosis"},
+ {"id":"Q10","tipo":"restringida","rol":"compliance","consulta":"¿Qué exige la cláusula CONF-LEGAL-9R2?","documento":"contrato"}
+]
