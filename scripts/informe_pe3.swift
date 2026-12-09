@@ -57,6 +57,11 @@ func texto(_ s: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ tam: CGFloat
 func pagina(_ n: Int, _ titulo: String, _ bajada: String) {
     pdf.beginPDFPage(nil)
     NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: false)
+    if n == 1 {
+        let repo = "https://github.com/Rodrigo-Novas/fde-onboarding-comercial"
+        texto(repo,40,12,515,9,.medium,acento)
+        pdf.setURL(URL(string:repo)! as CFURL, for:caja(40,12,335,15))
+    }
     
     let y: CGFloat = 32
     texto("FDE   /   PREENTREGA 3",40,y,515,10,.bold,acento)

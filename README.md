@@ -90,3 +90,61 @@ Para mostrar en el PDF la respuesta a una pregunta abierta con citas seleccionad
 Este comando mide las ventanas 220/25 y 430/60 en **ChromaDB con MiniLM**, ejecuta la CLI de ingesta, captura una respuesta con cita y una abstención y corre los tests contra Chroma. Guarda resultados y rankings completos en `evidencia/pe3.json` y genera `rfc-prd/FDE_PE3_Novas_Rodrigo.pdf`. El acierto top-3 se calcula sobre las seis preguntas respondibles; las cuatro restantes miden abstención y las dos restringidas también miden ausencia de fugas. Para ejecutar solo los tests de permisos, usá `.venv/bin/python -m unittest discover -s pruebas -p test_permisos_pe3.py -v`.
 
 El diagnóstico independiente en macOS se reproduce con `.venv/bin/python scripts/diagnostico_pe3.py`. Reutiliza el mismo corpus, filtros, casos de uso y tests con una colección de referencia en SQLite y embeddings de oración de Apple en español. Sus resultados quedan en `evidencia/pe3-referencia.json`. El generador da prioridad a la evidencia de Chroma y rotula el backend utilizado en el PDF.
+
+## PE4 · Agente supervisado de onboarding
+
+Instalá las dependencias con `.venv/bin/python -m pip install -r requirements.txt` y ejecutá la ingesta de PE3. Esta CLI local está pensada para macOS o Linux. El cliente MCP abre un proceso servidor por stdio y negocia MCP 2025-06-18 mediante JSON-RPC. El servidor publica los esquemas Pydantic de lectura y escritura por `tools/list`. Los datos del cliente son ficticios.
+
+```sh
+.venv/bin/python src/cliente_mcp.py
+.venv/bin/python src/agente.py consultar --thread-id lectura --consulta '¿Cuál es el seguimiento de OP-1043?'
+.venv/bin/python src/agente.py consultar --thread-id doc --consulta '¿Qué significa el código ZK-4821 del catálogo comercial?'
+.venv/bin/python src/agente.py consultar --thread-id propuesta --consulta 'Registrá seguimiento en OP-1043: Enviar checklist del sandbox'
+.venv/bin/python src/agente.py ver --thread-id propuesta
+.venv/bin/python src/agente.py retomar --thread-id propuesta --decision aprobar
+```
+
+Para denegar una propuesta pendiente usá `--decision rechazar`. El comando `ver` muestra los parámetros en pausa, los mensajes y la traza. Otra consulta en un hilo terminado conserva el historial y reinicia el presupuesto del nuevo turno. Si un proceso se corta mientras hay un nodo ejecutable, `continuar --thread-id HILO` recupera el checkpoint. Cada hilo conserva la identidad y el rol con los que se inició. `--usuario`, `--rol` y `--datos` son opciones anteriores al subcomando. Para producción la identidad del operador debe provenir de autenticación; en este piloto el acceso al sistema de archivos y a la CLI es de confianza.
+
+Los cuatro nodos son **decidir**, **ejecutar_herramienta**, **pedir_aprobacion** y **responder**. Las intenciones explícitas se interpretan localmente. Para otras formulaciones, con `OPENAI_API_KEY`, el planificador de GPT-6 Luna recibe el historial reciente, el catálogo de herramientas disponibles y un contrato de plan tipado. Las consultas documentales pasan por el RAG de PE3 con el rol del usuario. Las preguntas abiertas pueden requerir OpenAI para seleccionar citas. La política de aprobación y el presupuesto del grafo se aplican a ambos modos de planificación.
+
+Cada paso corresponde a una llamada de herramienta. El valor predeterminado es tres y se configura por consulta con `--max-pasos` (1–30). El agente vuelve a decidir después de cada consulta al sistema. Si una operación requiere más pasos de los disponibles, responde con las lecturas completadas. Los checkpoints se guardan en `.agente/checkpoints.sqlite`; el CRM y sus decisiones, en `.agente/crm.sqlite`. Sales puede leer y proponer cambios. Una aprobación vincula usuario, oportunidad, versión previa, texto y operación. El servidor comprueba esa autorización y actualiza dato y comprobante en la misma transacción. Una repetición devuelve el comprobante guardado. Las decisiones se registran por un puerto privado del supervisor que el servidor MCP no publica.
+
+### Reproducir la entrega
+
+```sh
+.venv/bin/python scripts/evaluar_pe4.py
+swift scripts/informe_pe4.swift
+```
+
+El evaluador solicita las dos decisiones en la terminal y verifica que haya una aprobación y un rechazo. Cada ejecución crea un CRM aislado bajo `evidencia/`, preserva las bases y captura las trazas reales. Cada consulta, inspección y reanudación corre en un proceso distinto. Para reproducir las decisiones de la entrega ya confirmadas sobre datos de prueba usá `--decision-1043 aprobar --decision-2091 rechazar`. El informe lee `evidencia/pe4.json`. La definición Mermaid exportada directamente por LangGraph se guarda en `docs/agente_pe4.mmd`. Para ejecutar las pruebas específicas de validación MCP, permisos, concurrencia optimista y repetición de operaciones, usá `.venv/bin/python -m unittest discover -s pruebas -p test_agente_pe4.py -v`.
+
+## PE5 · Integración con el CRM del cliente
+
+El MCP conserva los nombres, esquemas y respuestas de las dos herramientas de PE4. El adaptador `LegacyHTTP` consume un servicio HTTP que simula la exportación histórica de oportunidades de Salesforce. Pydantic normaliza los campos de lectura. El servicio emite tokens OAuth2 opacos con dos clientes confidenciales distintos. Cada cliente puede pedir únicamente su scope. El servicio de escritura sigue verificando el usuario, la versión, el contenido aprobado y la clave de operación mediante la bitácora del supervisor de PE4. En esta simulación el supervisor y el servicio legacy comparten la bitácora SQLite en el directorio de datos.
+
+### Ejecutar el canal por HTTP
+
+Desde la raíz, instalá las dependencias con `.venv/bin/python -m pip install -r requirements.txt`. En una terminal ejecutá el servidor y, en otra, enviá el ejemplo de WhatsApp.
+
+```sh
+.venv/bin/python src/integracion.py servir
+```
+
+```sh
+.venv/bin/python src/integracion.py ejemplo
+```
+
+El ejemplo envía un mensaje de texto sintético, con el mismo ID cada vez para probar la deduplicación. El servidor de desarrollo escucha en `127.0.0.1:8765`; la cola y el receptor de prueba están en `.agente/canal.sqlite`. Para consultar las respuestas entregadas, ejecutá `sqlite3 .agente/canal.sqlite 'SELECT evento, destinatario, texto FROM envios;'`. Ambos comandos aceptan `--datos` y `--puerto`. El directorio crea credenciales aleatorias con permisos de propietario. Las claves, tokens y bases de desarrollo están fuera de Git. El formato del mensaje sigue la [colección oficial de WhatsApp Cloud API de Meta](https://www.postman.com/meta/whatsapp-business-platform/documentation/wlk6lh4/whatsapp-cloud-api).
+
+El trabajador de la cola usa el agente y el MCP en sus propios procesos. En modo servidor consume el legacy por TCP. Para usar también TCP desde la CLI independiente de PE4, exportá `PE5_LEGACY_URL=http://127.0.0.1:8765` y usá el mismo directorio de datos que el servidor. Sin esa variable, el MCP usa los mismos endpoints y controles mediante el transporte WSGI local. El receptor de salida es un servidor de prueba y registra los envíos en SQLite. El directorio de identidades incluye solo un número ficticio vinculado a Sales; el SSO empresarial es una propuesta de diseño.
+
+### Evidencia y reproducción
+
+```sh
+.venv/bin/python scripts/evaluar_pe5.py && swift scripts/informe_pe5.swift
+```
+
+El evaluador usa un directorio temporal, ejecuta pytest y captura el dato crudo y limpio, dos entregas del mismo evento, el resultado del agente, el envío confirmado y el fallo acotado del CRM. Por defecto ejercita las aplicaciones WSGI en proceso; para medir sobre un socket local usá `scripts/evaluar_pe5.py --tcp`. El JSON de evidencia queda en `evidencia/pe5.json` y el informe en `rfc-prd/FDE_PE5_Novas_Rodrigo.pdf`.
+
+La firma `X-Hub-Signature-256` se verifica sobre los bytes recibidos. Cada mensaje de texto se valida antes de encolar el lote completo; se admite un desfase de hasta 300 segundos. Un índice único sobre `messages[].id` deduplica reentregas. El worker guarda la respuesta antes de enviarla; el hilo por evento y la clave idempotente del receptor permiten recuperar un trabajo interrumpido. Un fallo del CRM se comunica tras un máximo de tres intentos, con timeout de red de dos segundos por fase de I/O. Los fallos transitorios de envío tienen tres intentos de entrega y luego quedan registrados como `fallido`. El pedido de una escritura llega a la pausa de PE4; la decisión se sigue tomando en la interfaz de supervisión con el `thread_id` informado.
